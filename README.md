@@ -48,3 +48,28 @@ Filter lama memakai tombol Terapkan. Pencarian otomatis kini menunggu 350 ms set
 ![Desktop](docs/screenshots/desktop.png)
 
 <img src="docs/screenshots/mobile.png" width="320" alt="Mobile">
+
+## Pekan 13 | Draf mahasiswa dari teks
+
+[Rancangan dan batas kepercayaan](docs/arsitektur.md) • [Endpoint dan normalisasi](src/ai.controller.ts)
+
+- Isi GROQ_API_KEY dari Groq Console dan OPERATOR_TOKEN dengan nilai acak privat minimal 24 karakter. Contoh pembuat token lokal: `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`.
+- Masukkan OPERATOR_TOKEN ke kolom token operator. Token ini berbeda dari kunci Groq. Token hanya dipakai untuk AI dan perubahan data. GET bersifat publik. Gunakan data fiktif saja.
+- Coba teks “Nadia Putri, 123456789012, Informatika”. Klik Buat draf AI, periksa hasilnya lalu klik Simpan. Jika kunci salah, operator tetap bisa mengisi formulir manual.
+- POST /ai/draft menerima JSON dengan field text sepanjang 8 sampai 400 karakter. Respons dibatasi pada nim, nama dan jurusan. Kolom yang tidak lolos pemeriksaan menjadi string kosong.
+- Uji CRUD lengkap dengan `npm run test:e2e` setelah build pada database uji lokal kosong yang sudah dimigrasi, dengan Microsoft Edge terpasang.
+
+## Pekan 14 | Vercel dan Neon
+
+[Frontend](https://webpro-103022400021.vercel.app/) • [API](https://webpro-103022400021-api.vercel.app/students) • [Jumlah data](https://webpro-103022400021-api.vercel.app/students/count)
+
+Dua proyek Vercel terpisah. Untuk backend pilih preset NestJS, isi environment production dari .env.example dan gunakan koneksi Neon di DATABASE_URL. Set HOST ke 0.0.0.0 dan FRONTEND_URL ke origin frontend tanpa garis miring di akhir. Build menggunakan `npx prisma generate && npx prisma migrate deploy && npm run build`. Gunakan modul ESM dengan NodeNext.
+
+Publikasikan index.html dan logic.js dari public bersama config.js yang dibuat saat rilis frontend. Isi config.js hanya alamat API publik, misalnya `window.API_URL="https://webpro-103022400021-api.vercel.app"`. Untuk pengembangan lokal NestJS melayani config.js dengan origin yang sama. Jangan sertakan berkas .env dalam rilis.
+## Bukti pengujian AI
+
+| Kondisi | Hasil |
+| --- | --- |
+| [Draf normal](docs/screenshots/normal.png) | Tiga isian muncul. POST /students baru dikirim setelah klik Simpan. |
+| [Kunci salah](docs/screenshots/invalid.png) | HTTP 503, formulir manual tetap tersedia. |
+| [Prompt injection](docs/screenshots/injection.png) | HTTP 200, hanya tiga field lolos. |

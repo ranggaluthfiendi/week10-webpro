@@ -202,6 +202,24 @@
           padding: 20px;
         }
       }
+      .ai {
+        display: grid;
+        grid-template-columns: 1fr 2.5fr auto;
+        gap: 14px;
+        align-items: end;
+      }
+      .ai input {
+        margin: 0;
+      }
+      #status {
+        margin-top: 10px;
+        color: #36597c;
+      }
+      @media (max-width: 760px) {
+        .ai {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
   </head>
   <body>
@@ -210,6 +228,32 @@
       <p>Kelola data mahasiswa dalam satu tempat.</p>
     </header>
     <main>
+      <section class="panel" style="margin-bottom: 20px; padding: 18px 24px">
+        <div class="ai">
+          <div>
+            <label for="token">Token operator</label
+            ><input
+              type="password"
+              id="token"
+              autocomplete="off"
+              placeholder="Untuk AI dan perubahan data"
+            />
+          </div>
+          <div>
+            <label for="source">Teks mahasiswa fiktif</label
+            ><input
+              id="source"
+              maxlength="400"
+              placeholder="Nadia Putri, 123456789012, Informatika"
+            />
+          </div>
+          <button id="draft">Buat draf AI</button>
+        </div>
+        <div id="status" role="status">
+          Gunakan data fiktif. Teks dikirim ke Groq. Periksa draf sebelum
+          menyimpan.
+        </div>
+      </section>
       <div class="layout">
         <section class="panel">
           <h2 id="form-title">Tambah mahasiswa</h2>
@@ -279,8 +323,40 @@
       </div>
       <footer>Praktikum Web • Pekan 12 - 14</footer>
     </main>
+    <script src="/config.js"></script>
     <script src="/logic.js"></script>
     <script>
+      const draftBtn = document.querySelector("#draft");
+      draftBtn.onclick = async () => {
+        const status = document.querySelector("#status");
+        const text = document.querySelector("#source").value.trim();
+        if (text.length < 8) {
+          status.textContent = "Masukkan minimal delapan karakter.";
+          return;
+        }
+        if (
+          [...form.querySelectorAll("input")].some((i) => i.value) &&
+          !confirm("Ganti isian dengan draf baru?")
+        )
+          return;
+        draftBtn.disabled = true;
+        status.textContent = "Memproses teks...";
+        try {
+          const data = await api("/ai/draft", {
+            method: "POST",
+            body: JSON.stringify({ text }),
+          });
+          resetForm();
+          for (const field of ["nama", "nim", "jurusan"])
+            form.elements[field].value = data[field];
+          status.textContent =
+            "Draf belum disimpan. Periksa ketiga kolom, lengkapi jika kosong, lalu klik Simpan.";
+        } catch (err) {
+          status.textContent = err.message;
+        } finally {
+          draftBtn.disabled = false;
+        }
+      };
       const form = document.querySelector("#student-form");
       const rows = document.querySelector("#rows");
       const message = document.querySelector("#message");
@@ -290,9 +366,18 @@
         message.className = error ? "error" : "success";
       }
       async function api(path, options = {}) {
-        const response = await fetch(path, {
+        const response = await fetch((window.API_URL || "") + path, {
           ...options,
-          headers: { "Content-Type": "application/json", ...options.headers },
+          headers: {
+            "Content-Type": "application/json",
+            ...(options.method
+              ? {
+                  Authorization:
+                    "Bearer " + document.querySelector("#token").value.trim(),
+                }
+              : {}),
+            ...options.headers,
+          },
         });
         const data = await response.json();
         if (!response.ok)

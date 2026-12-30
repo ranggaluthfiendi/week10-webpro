@@ -1,3 +1,6 @@
+require('dotenv/config')
+if(new URL(process.env.DATABASE_URL).hostname!=='127.0.0.1')throw Error('Gunakan PostgreSQL pengujian lokal yang kosong')
+const auth={Authorization:'Bearer '+process.env.OPERATOR_TOKEN}
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { spawn } = require('node:child_process');
@@ -24,14 +27,14 @@ async function stop() {
   }
 }
 async function request(method, path, body, expected) {
-  const response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(base + path, { method, headers: { ...auth,'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await response.json();
   results.push({ method, path, status: response.status, body: data });
   assert.equal(response.status, expected, method + ' ' + path);
   return data;
 }
 (async () => {
-  fs.mkdirSync('docs/screenshots', { recursive: true });
+  fs.mkdirSync('test-output/screenshots', { recursive: true });
   await start();
   const nim = 'TEST-' + Date.now();
   const student = await request('POST', '/students', { nim, nama: 'Dina Putri (Data Uji)', jurusan: 'Informatika' }, 201);
@@ -56,10 +59,11 @@ async function request(method, path, body, expected) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
   await page.goto(base);
   await page.getByText('Dina Putri Diperbarui', { exact: true }).waitFor();
-  await page.screenshot({ path: 'docs/screenshots/01-desktop.png', fullPage: true });
+  await page.screenshot({ path: 'test-output/screenshots/01-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: 'docs/screenshots/02-mobile.png', fullPage: true });
+  await page.screenshot({ path: 'test-output/screenshots/02-mobile.png', fullPage: true });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.locator('#token').fill(process.env.OPERATOR_TOKEN);
   await page.locator('#nim').fill(nim + '-UI');
   await page.locator('#nama').fill('Budi Santoso (Uji Browser)');
   await page.locator('#jurusan').fill('Sistem Informasi');
@@ -78,7 +82,7 @@ async function request(method, path, body, expected) {
   await page.getByText('Budi Santoso Diperbarui', { exact: true }).waitFor();
   await page.locator('#filter').fill('Sistem Informasi');
   await page.getByRole('button', { name: 'Terapkan' }).click();
-  await page.getByText('(1 ditampilkan', { exact: false }).waitFor();
+  await page.getByText('(1 cocok', { exact: false }).waitFor();
   row = page.locator('tr').filter({ hasText: nim + '-UI' });
   page.once('dialog', dialog => dialog.accept());
   const deleted = page.waitForResponse(r => r.url() === base + '/students/' + uiStudent.id && r.request().method() === 'DELETE');
@@ -95,12 +99,12 @@ async function request(method, path, body, expected) {
   const evidence = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   const escape = value => JSON.stringify(value, null, 2).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
   await evidence.setContent('<html lang="id"><meta charset="utf-8"><title>Hasil Uji API</title><style>body{font:16px system-ui;background:#f3f6fb;color:#192c46;padding:30px}article{background:white;border:1px solid #ccd7e5;border-radius:8px;padding:18px;margin:16px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:18px}</style><h1>Hasil pengujian API mahasiswa</h1><p>Respons aktual otomatis • ' + new Date().toISOString() + '</p>' + results.map(result => '<article><h2>' + (result.check || result.method + ' ' + result.path) + ' — ' + result.status + '</h2><pre>' + escape(result.body ?? 'PASS') + '</pre></article>').join('') + '</html>');
-  await evidence.screenshot({ path: 'docs/screenshots/03-hasil-uji-api.png', fullPage: true });
-  fs.writeFileSync('docs/test-results.json', JSON.stringify({ testedAt: new Date().toISOString(), results }, null, 2));
+  await evidence.screenshot({ path: 'test-output/screenshots/03-hasil-uji-api.png', fullPage: true });
+  fs.writeFileSync('test-output/test-results.json', JSON.stringify({ testedAt: new Date().toISOString(), results }, null, 2));
   console.log('PASS: CRUD, filter/count, validasi, duplikat, 404, persistensi restart, dan CRUD browser.');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   for (const id of ownedIds) {
-    try { await fetch(base + '/students/' + id, { method: 'DELETE' }); } catch {}
+    try { await fetch(base + '/students/' + id, { method: 'DELETE',headers:auth }); } catch {}
   }
   if (browser) await browser.close();
   await stop();

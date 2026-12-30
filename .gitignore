@@ -4,3 +4,8 @@ data/*.sqlite*
 
 /src/generated/prisma
 .env
+
+test-output/
+.vercel/
+.env.*
+!.env.example
