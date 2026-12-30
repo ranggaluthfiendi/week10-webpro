@@ -5,15 +5,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "start:dev": "ts-node src/main.ts",
+    "start:dev": "tsc && node dist/main.js",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
-    "test:e2e": "node scripts/verify.cjs"
+    "test:e2e": "node scripts/verify.cjs",
+    "test": "jest --runInBand --verbose"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "dependencies": {
     "@nestjs/common": "^12.5.1",
     "@nestjs/core": "^12.5.1",
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
+    "jest": "^30.5.2",
     "prisma": "^6.19.3",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"

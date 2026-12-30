@@ -1,172 +1,75 @@
-# Data Mahasiswa — Week 10 Webpro
+# Data Mahasiswa | Pemrograman Web
 
-Aplikasi web sederhana untuk mengelola data mahasiswa. Backend menggunakan NestJS, PostgreSQL 16, dan Prisma ORM 6. Data disimpan di database, sehingga tetap ada setelah server direstart.
+Rangga Luthfiendi • 103022400021
 
-## Fitur
+Aplikasi CRUD mahasiswa dengan NestJS, Prisma dan PostgreSQL. Pengembangan dari [versi awal](https://github.com/ranggaluthfiendi/week10-webpro/tree/73955c3). Antarmuka HTML, CSS dan JavaScript mendukung filter jurusan serta tampilan seluler.
 
-- Tambah, lihat daftar/detail, ubah, dan hapus mahasiswa.
-- Filter mahasiswa berdasarkan jurusan (tidak membedakan huruf besar/kecil).
-- Hitung total mahasiswa melalui endpoint `/students/count`.
-- Validasi input, NIM unik, dan respons ketika data tidak ditemukan.
-- Tampilan desktop dan mobile dengan HTML, CSS, dan JavaScript sederhana.
+## Menjalankan lokal
 
-## Persiapan
+1. Gunakan Node.js 24 atau 26 dan PostgreSQL 16. Jalankan `npm ci`.
+2. Salin `.env.example` menjadi `.env`. Isi DATABASE_URL untuk database baru milik sendiri.
+3. Jalankan `npm run db:generate`, `npx prisma migrate dev`, kemudian `npm run build`.
+4. Opsional, isi database lokal kosong dengan `node scripts/seed-demo.cjs` untuk mengulang audit.
+5. Jalankan `npm start` lalu akses http://127.0.0.1:3001 sesuai PORT. Jalankan `npm test` untuk Jest.
 
-- Node.js (pengujian lokal memakai v24.13.0) dan npm.
-- PostgreSQL 16 yang sedang berjalan, serta pgAdmin atau psql.
-- Buat database kosong bernama `mahasiswa_week10`.
+## Pekan 12 | Kontrak dan pengujian
 
-```sql
-CREATE DATABASE mahasiswa_week10;
-```
+Fungsi murni ada di public/logic.js. Setiap pengujian di scripts/frontend.test.js menyiapkan masukan, menjalankan fungsi, lalu membandingkan hasilnya dengan ekspektasi.
 
-## Cara menjalankan
-
-```bash
-git clone https://github.com/ranggaluthfiendi/week10-webpro.git
-cd week10-webpro
-npm ci
-```
-
-Salin `.env.example` menjadi `.env`. Di PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Isi koneksi database sesuai username, password, dan port PostgreSQL sendiri:
-
-```env
-DATABASE_URL="postgresql://postgres:PASSWORD_KAMU@localhost:5432/mahasiswa_week10?schema=public"
-PORT=3001
-```
-
-Jika password berisi karakter khusus, lakukan URL encoding pada bagian password. File `.env` tidak ikut Git.
-
-```bash
-npx prisma migrate dev
-npx prisma generate
-npm run build
-npm start
-```
-
-Buka **http://localhost:3001** untuk aplikasi web atau **http://localhost:3001/students** untuk API. Jalankan perintah npm dari root proyek agar file `public/index.html` terbaca. Untuk pengembangan gunakan `npm run start:dev`. Server ini ditujukan untuk penggunaan lokal.
-
-Database awal kosong. Tambahkan mahasiswa dari form aplikasi atau endpoint POST. Tidak ada seed otomatis yang memasukkan ulang data setelah dihapus.
-
-## Model database
-
-| Field | Tipe | Keterangan |
+| Fungsi | Perilaku yang diharapkan | Kasus tepi |
 | --- | --- | --- |
-| id | Int | Primary key, bertambah otomatis |
-| nim | String | Unik, maksimal 30 karakter pada API |
-| nama | String | Wajib, maksimal 100 karakter pada API |
-| jurusan | String | Wajib, maksimal 100 karakter pada API |
+| studentPath | Pangkas spasi dan encode jurusan di URL | Filter kosong tidak menambah query. Karakter & tidak memecah parameter. |
+| studentData | Ambil NIM, nama dan jurusan. Pertahankan nol di depan NIM. | Abaikan properti lain. Nama berisi spasi menjadi string kosong. |
+| pageOf | Ambil maksimal delapan baris tanpa mengubah array | Batasi nomor halaman ke rentang yang tersedia. Daftar kosong tetap halaman 1. |
 
-Model `Student` pada `prisma/schema.prisma` dipetakan ke tabel PostgreSQL `students`. Riwayat migrasi awal ada di `prisma/migrations/20261124102920_init/migration.sql`.
+![Keluaran pengujian Jest](docs/screenshots/jest.png)
 
-## Daftar endpoint
+## Audit Chrome Lighthouse
 
-| Method | Endpoint | Fungsi | Status berhasil |
-| --- | --- | --- | --- |
-| GET | `/students` | Daftar mahasiswa | 200 |
-| GET | `/students?jurusan=Informatika` | Filter jurusan | 200 |
-| GET | `/students/count` | Total mahasiswa | 200 |
-| GET | `/students/:id` | Detail mahasiswa | 200 |
-| POST | `/students` | Tambah mahasiswa | 201 |
-| PATCH | `/students/:id` | Ubah sebagian data | 200 |
-| DELETE | `/students/:id` | Hapus mahasiswa | 200 |
+Satu pengukuran per versi menggunakan Lighthouse 13.9.1 mode mobile di Chrome 159, NestJS lokal dan 1.500 mahasiswa fiktif pada PostgreSQL yang sama. Audit sesudah dilakukan sebelum penambahan fitur AI. Nilai bisa berbeda saat diulang.
 
-Body POST, pilih **Body → raw → JSON** pada Postman:
+| Metrik | Sebelum | Sesudah |
+| --- | ---: | ---: |
+| Skor performa | 96 | 100 |
+| Total Blocking Time | 243,5 ms | 0 ms |
+| Largest Contentful Paint | 839 ms | 759 ms |
+| Elemen DOM | 12.040 | 109 |
 
-```json
-{
-  "nim": "123450001",
-  "nama": "Andi Pratama",
-  "jurusan": "Informatika"
-}
-```
+Lighthouse menyoroti latensi dokumen (potensi penghematan sekitar 5 KiB dengan kompresi), rantai permintaan kritis dan tugas panjang pada main thread. Tabel semula membentuk 1.500 baris beserta tombolnya. Pagination sisi klien membatasi render menjadi delapan baris. Data tetap diunduh seluruhnya sehingga pagination server masih bisa mengurangi transfer.
 
-Body PATCH:
+Filter lama memakai tombol Terapkan. Pencarian otomatis kini menunggu 350 ms setelah ketikan terakhir. Uji mengetik Informatika dengan interval 35 ms menghasilkan satu permintaan filter. Tombol Terapkan tetap bisa dipakai langsung. Debounce membantu saat interaksi, sehingga tidak menjelaskan kenaikan skor pemuatan awal.
 
-```json
-{
-  "nama": "Andi Pratama Diperbarui"
-}
-```
+| Sebelum | Sesudah |
+| --- | --- |
+| ![Sebelum](docs/screenshots/awal.png) | ![Sesudah](docs/screenshots/akhir.png) |
 
-Gunakan ID dari respons POST pada URL detail, PATCH, dan DELETE. Input tidak valid mengembalikan 400, NIM duplikat 409, dan ID mahasiswa yang tidak ditemukan 404. Contoh permintaan siap pakai tersedia di [students.http](students.http) untuk ekstensi REST Client VS Code; file ini juga dapat dijadikan acuan Postman.
+### Tampilan desktop dan mobile
 
-## Integrasi Prisma
+![Desktop](docs/screenshots/desktop.png)
 
-Alur aplikasi: browser/controller → `StudentsService` → `PrismaService` → PostgreSQL.
+<img src="docs/screenshots/mobile.png" width="320" alt="Mobile">
 
-- `PrismaService` memperluas `PrismaClient` dan membuka koneksi pada inisialisasi modul.
-- `PrismaModule` mengekspor provider tersebut untuk `StudentsModule`.
-- `StudentsService` menggunakan `findMany`, `findUnique`, `create`, `update`, `delete`, dan `count`.
-- Konfigurasi TypeORM/SQLite dan entity lama sudah diganti dengan model Prisma.
-- Method GET lama dipertahankan. Controller dilengkapi POST, PATCH, DELETE, dan detail karena versi minggu 9 hanya memiliki GET daftar.
+## Pekan 13 | Draf mahasiswa dari teks
 
-## Pengujian
+[Rancangan dan batas kepercayaan](docs/arsitektur.md) • [Endpoint dan normalisasi](src/ai.controller.ts)
 
-```bash
-npm run build
-npx prisma validate
-npx prisma migrate status
-npm run test:e2e
-```
+- Isi GROQ_API_KEY dari Groq Console dan OPERATOR_TOKEN dengan nilai acak privat minimal 24 karakter. Contoh pembuat token lokal: `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`.
+- Masukkan OPERATOR_TOKEN ke kolom token operator. Token ini berbeda dari kunci Groq. Token hanya dipakai untuk AI dan perubahan data. GET bersifat publik. Gunakan data fiktif saja.
+- Coba teks “Nadia Putri, 123456789012, Informatika”. Klik Buat draf AI, periksa hasilnya lalu klik Simpan. Jika kunci salah, operator tetap bisa mengisi formulir manual.
+- POST /ai/draft menerima JSON dengan field text sepanjang 8 sampai 400 karakter. Respons dibatasi pada nim, nama dan jurusan. Kolom yang tidak lolos pemeriksaan menjadi string kosong.
+- Uji CRUD lengkap dengan `npm run test:e2e` setelah build pada database uji lokal kosong yang sudah dimigrasi, dengan Microsoft Edge terpasang.
 
-Pengujian E2E memakai Microsoft Edge yang terpasang, PostgreSQL dari `.env`, dan port **3101** yang harus kosong. Jika Edge tidak tersedia, instal Edge terlebih dahulu. Skrip menjalankan dan menghentikan proses server sendiri, membuat data uji dengan NIM unik, dan menghapus data buatannya setelah selesai. Untuk pengujian terisolasi, gunakan database khusus pada `.env` lalu jalankan migrasi terlebih dahulu.
+## Pekan 14 | Vercel dan Neon
 
-Skrip menguji CRUD API dan browser, filter/count, input salah, NIM duplikat, ID tidak ditemukan, dan persistensi setelah proses server dihentikan lalu dijalankan kembali. Respons aktual tersimpan di [docs/test-results.json](docs/test-results.json). Screenshot desktop/mobile diambil ketika data uji masih ada; data uji kemudian dihapus sehingga database lokal boleh kosong setelah pengujian.
+[Frontend](https://webpro-103022400021.vercel.app/) • [API](https://webpro-103022400021-api.vercel.app/students) • [Jumlah data](https://webpro-103022400021-api.vercel.app/students/count)
 
-Untuk uji persistensi manual: tambah mahasiswa, hentikan server dengan Ctrl+C, jalankan kembali, lalu cek GET atau refresh browser. Data yang belum dihapus harus tetap ada.
+Dua proyek Vercel terpisah. Untuk backend pilih preset NestJS, isi environment production dari .env.example dan gunakan koneksi Neon di DATABASE_URL. Set HOST ke 0.0.0.0 dan FRONTEND_URL ke origin frontend tanpa garis miring di akhir. Build menggunakan `npx prisma generate && npx prisma migrate deploy && npm run build`. Gunakan modul ESM dengan NodeNext.
 
-## Screenshot
+Publikasikan index.html dan logic.js dari public bersama config.js yang dibuat saat rilis frontend. Isi config.js hanya alamat API publik, misalnya `window.API_URL="https://webpro-103022400021-api.vercel.app"`. Untuk pengembangan lokal NestJS melayani config.js dengan origin yang sama. Jangan sertakan berkas .env dalam rilis.
+## Bukti pengujian AI
 
-### Tampilan desktop
-
-![Desktop](docs/screenshots/01-desktop.png)
-
-### Tampilan mobile
-
-![Mobile](docs/screenshots/02-mobile.png)
-
-### CRUD, validasi, dan persistensi
-
-![Hasil respons aktual pengujian](docs/screenshots/03-hasil-uji-api.png)
-
-Gambar hasil uji berisi respons HTTP aktual yang direkam skrip otomatis, bukan screenshot Postman. Bukti konfigurasi, migrasi, dan tabel tersedia di [docs/screenshots/04-database-prisma.png](docs/screenshots/04-database-prisma.png). Screenshot tersebut menyajikan hasil pemeriksaan CLI dan query langsung, bukan tampilan pgAdmin.
-
-## Struktur file
-
-```text
-prisma/schema.prisma                  Model Student
-prisma/migrations/                    SQL dan riwayat migrasi
-prisma.config.ts                      Konfigurasi CLI Prisma
-src/main.ts                           Server dan validasi global
-src/app.module.ts                     Modul utama
-src/app.controller.ts                 Menyajikan halaman web
-src/prisma/prisma.module.ts            Modul provider Prisma
-src/prisma/prisma.service.ts           Koneksi Prisma Client
-src/students/students.module.ts        Modul mahasiswa
-src/students/students.controller.ts    Endpoint REST
-src/students/students.service.ts       Query dan penanganan error database
-src/students/dto/create-student.dto.ts Validasi tambah data
-src/students/dto/update-student.dto.ts Validasi ubah data
-public/index.html                     Tampilan dan interaksi CRUD
-scripts/verify.cjs                     Pengujian API, restart, dan browser
-scripts/database-evidence.cjs          Bukti schema/migrasi/tabel
-students.http                         Contoh request pengujian manual
-.env.example                          Template koneksi tanpa password asli
-```
-
-## Catatan dependensi
-
-Saat instalasi, npm audit melaporkan 4 temuan high pada rantai dependensi CLI Prisma 6 (`@prisma/config`, `deepmerge-ts`, `effect`, dan `prisma`). Perbaikan otomatis yang ditawarkan memerlukan upgrade mayor Prisma; upgrade tersebut belum diterapkan agar konfigurasi tutorial Prisma 6 tetap konsisten. Aplikasi ini merupakan latihan lokal, belum disiapkan untuk deployment produksi.
-
-## Pengumpulan
-
-Repository: https://github.com/ranggaluthfiendi/week10-webpro
-
-Kode, riwayat migrasi, README, dan screenshot disertakan dalam repository. Setelah memastikan repository dapat dibuka oleh dosen, kumpulkan link repository tersebut melalui LMS.
+| Kondisi | Hasil |
+| --- | --- |
+| [Draf normal](docs/screenshots/normal.png) | Tiga isian muncul. POST /students baru dikirim setelah klik Simpan. |
+| [Kunci salah](docs/screenshots/invalid.png) | HTTP 503, formulir manual tetap tersedia. |
+| [Prompt injection](docs/screenshots/injection.png) | HTTP 200, hanya tiga field lolos. |
