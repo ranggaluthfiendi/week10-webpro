@@ -9,4 +9,9 @@ export class AppController {
   home() {
     return readFileSync(join(process.cwd(), 'public', 'index.html'), 'utf8');
   }
+  @Get('logic.js')
+  @Header('Content-Type', 'application/javascript')
+  logic() {
+    return readFileSync(join(process.cwd(), 'public', 'logic.js'), 'utf8');
+  }
 }
